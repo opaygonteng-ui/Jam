@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>belajar Jam Analog</title>
+    <style>
+        :root {
+            --bg-color: #f0f4f8;
+            --primary: #2c3e50;
+            --accent: #2980b9;
+            --quiz-color: #e67e22;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            display: flex; flex-direction: column; align-items: center;
+            background-color: var(--bg-color); margin: 0; padding: 20px;
+            user-select: none;
+        }
+
+        .container {
+            max-width: 450px; width: 100%;
+            background: white; padding: 20px;
+            border-radius: 25px; box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+
+        .lang-selector {
+            display: flex; justify-content: center; gap: 5px; margin-bottom: 15px;
+        }
+        .btn-lang {
+            padding: 5px 10px; border: 1px solid #ddd; background: #fff;
+            border-radius: 5px; cursor: pointer; font-size: 0.8rem;
+        }
+        .btn-lang.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+        #clock {
+            width: 280px; height: 280px;
+            border: 10px solid var(--primary); border-radius: 50%;
+            position: relative; margin: 15px auto;
+            background: white; touch-action: none;
+        }
+
+        #clock::after {
+            content: ''; width: 12px; height: 12px;
+            background: var(--primary); border-radius: 50%;
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%); z-index: 10;
+        }
+
+        .tick {
+            position: absolute; width: 100%; height: 100%;
+            text-align: center;
+        }
+        .tick::before {
+            content: ''; display: inline-block;
+            background: #cbd5e1;
+        }
+        .tick-small::before { width: 2px; height: 6px; }
+        .tick-large::before { width: 4px; height: 12px; background: var(--primary); }
+
+        .number {
+            position: absolute; width: 100%; height: 100%;
+            text-align: center; font-weight: bold; font-size: 1.1rem;
+            padding: 18px; box-sizing: border-box; color: var(--primary);
+        }
+
+        .hand {
+            position: absolute; bottom: 50%; left: 50%;
+            transform-origin: bottom; border-radius: 10px; cursor: pointer;
+        }
+        .hour-hand { width: 8px; height: 60px; background: var(--primary); margin-left: -4px; z-index: 3; }
+        .minute-hand { width: 6px; height: 95px; background: #95a5a6; margin-left: -3px; z-index: 2; }
+        .second-hand { width: 2px; height: 105px; background: #e74c3c; margin-left: -1px; z-index: 1; }
+
+        .info-panel {
+            background: #f9f9f9; padding: 15px;
+            border-radius: 15px; margin-top: 15px; min-height: 80px;
+        }
+
+        .digital-box {
+            font-family: monospace; font-size: 1.5rem;
+            background: #333; color: #0f0;
+            display: inline-block; padding: 5px 15px;
+            border-radius: 5px; margin-bottom: 10px;
+        }
+
+        .btn-group { display: flex; gap: 10px; justify-content: center; margin-top: 15px; }
+        button.main-btn {
+            padding: 10px 20px; border: none; border-radius: 8px;
+            cursor: pointer; font-weight: bold; transition: 0.3s;
+        }
+        .btn-quiz { background: var(--quiz-color); color: white; }
+        .btn-check { background: #27ae60; color: white; display: none; }
+        
+        .rtl { direction: rtl; font-family: 'Courier New', serif; font-size: 1.15rem !important; }
+        #latin-text { font-size: 0.85rem; color: #7f8c8d; font-style: italic; margin-top: 4px; }
+        .feedback { font-weight: bold; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="lang-selector">
+        <button class="btn-lang active" onclick="setLang('id', this)">🇮🇩 Indo</button>
+        <button class="btn-lang" onclick="setLang('en', this)">🇬🇧 English</button>
+        <button class="btn-lang" onclick="setLang('ar', this)">🇸🇦 العربية</button>
+    </div>
+
+    <div id="clock">
+        <div id="ticks"></div>
+        <div id="numbers"></div>
+        <div class="hand hour-hand" id="hour-hand"></div>
+        <div class="hand minute-hand" id="minute-hand"></div>
+        <div class="hand second-hand" id="second-hand"></div>
+    </div>
+
+    <div class="digital-box" id="digital">00:00:00</div>
+
+    <div class="info-panel" id="text-display">
+        <div id="read-text">Memuat...</div>
+        <div id="latin-text"></div>
+        <div id="feedback" class="feedback"></div>
+    </div>
+
+    <div class="btn-group">
+        <button class="main-btn btn-quiz" id="toggleQuiz">Mulai Kuis</button>
+        <button class="main-btn btn-check" id="checkAnswer">Cek Jawaban</button>
+    </div>
+</div>
+
+<script>
+    let curH = new Date().getHours(), curM = new Date().getMinutes(), curS = new Date().getSeconds();
+    let currentLang = 'id', isQuiz = false, targetH, targetM;
+
+    const wordsAr = ["الثانية عشرة", "الواابعة", "الثانية", "الثالثة", "الرابعة", "الخامسة", "السادسة", "السابعة", "الثامنة", "التاسعة", "العاشرة", "الحادية عشرة", "الثانية عشرة"];
+    const latinAr = ["Ath-thāniyata 'ashrah", "Al-wāhidah", "Ath-thāniyah", "Ath-thālithah", "Ar-rābi'ah", "Al-khāmisah", "As-sādisah", "As-sābi'ah", "Ath-thāminah", "At-tāsi'ah", "Al-'āshirah", "Al-hādiyata 'ashrah", "Ath-thāniyata 'ashrah"];
+
+    const translations = {
+        id: { quizBtn: "Mulai Kuis", stopBtn: "Berhenti", checkBtn: "Cek Jawaban", prompt: "Setel ke:", correct: "✅ BENAR!", wrong: "❌ Coba lagi!" },
+        en: { quizBtn: "Start Quiz", stopBtn: "Stop Quiz", checkBtn: "Check Answer", prompt: "Set to:", correct: "✅ CORRECT!", wrong: "❌ Try again!" },
+        ar: { quizBtn: "ابدأ الاختبار", stopBtn: "إيقاف", checkBtn: "تحقق", prompt: "اضبط الساعة على:", correct: "✅ صحيح!", wrong: "❌ خطأ!" }
+    };
+
+    function createTicks() {
+        const ticksContainer = document.getElementById('ticks');
+        for (let i = 0; i < 60; i++) {
+            const tick = document.createElement('div');
+            tick.className = i % 5 === 0 ? 'tick tick-large' : 'tick tick-small';
+            tick.style.transform = `rotate(${i * 6}deg)`;
+            ticksContainer.appendChild(tick);
+        }
+    }
+
+    function createNumbers() {
+        const container = document.getElementById('numbers');
+        for (let i = 1; i <= 12; i++) {
+            const num = document.createElement('div'); num.className = 'number';
+            num.style.transform = `rotate(${i * 30}deg)`;
+            const s = document.createElement('span'); s.innerText = i;
+            s.style.display = 'inline-block'; s.style.transform = `rotate(-${i * 30}deg)`;
+            num.appendChild(s); container.appendChild(num);
+        }
+    }
+
+    function getReading(h, m, lang) {
+        const hIdx = h % 12 || 12;
+        if (lang === 'id') {
+            let t = "";
+            if (m === 0) t = `Jam ${hIdx} tepat`;
+            else if (m === 30) t = `Jam setengah ${(h + 1) % 12 || 12}`;
+            else t = m < 30 ? `Jam ${hIdx} lewat ${m} menit` : `Jam ${(h + 1) % 12 || 12} kurang ${60 - m} menit`;
+            return { t, l: "" };
+        }
+        if (lang === 'en') {
+            const w = ["twelve", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+            let t = "";
+            if (m === 0) t = `${w[hIdx]} o'clock`;
+            else if (m === 30) t = `half past ${w[hIdx]}`;
+            else t = m < 30 ? `${m} mins past ${w[hIdx]}` : `${60 - m} mins to ${w[(h+1)%12 || 12]}`;
+            return { t, l: "" };
+        }
+        if (lang === 'ar') {
+            if (m === 0) return { t: `الساعة ${wordsAr[hIdx]} تماماً`, l: `As-sā'atu ${latinAr[hIdx]} tamāman` };
+            if (m === 30) return { t: `الساعة ${wordsAr[hIdx]} والنصف`, l: `As-sā'atu ${latinAr[hIdx]} wan-nishf` };
+            if (m < 30) return { t: `الساعة ${wordsAr[hIdx]} و ${m} دقيقة`, l: `As-sā'atu ${latinAr[hIdx]} wa ${m} daqīqah` };
+            return { t: `الساعة ${wordsAr[(h+1)%12 || 12]} إلا ${60 - m} دقيقة`, l: `As-sā'atu ${latinAr[(h+1)%12 || 12]} illā ${60 - m} daqīqah` };
+        }
+    }
+
+    function setLang(lang, btn) {
+        currentLang = lang;
+        document.querySelectorAll('.btn-lang').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const disp = document.getElementById('text-display');
+        lang === 'ar' ? disp.classList.add('rtl') : disp.classList.remove('rtl');
+        updateDisplay();
+        if(isQuiz) startNewQuestion();
+    }
+
+    function updateDisplay() {
+        const hDeg = (curH % 12) * 30 + (curM / 60) * 30;
+        document.querySelector('#hour-hand').style.transform = `rotate(${hDeg}deg)`;
+        document.querySelector('#minute-hand').style.transform = `rotate(${curM * 6}deg)`;
+        document.querySelector('#second-hand').style.transform = `rotate(${curS * 6}deg)`;
+        document.getElementById('digital').innerText = `${String(curH).padStart(2, '0')}:${String(curM).padStart(2, '0')}:${String(curS).padStart(2, '0')}`;
+        
+        if (!isQuiz) {
+            const res = getReading(curH, curM, currentLang);
+            document.getElementById('read-text').innerText = res.t;
+            document.getElementById('latin-text').innerText = res.l;
+        }
+    }
+
+    setInterval(() => { if (!isQuiz) { curS++; if (curS >= 60) { curS = 0; curM++; } if (curM >= 60) { curM = 0; curH = (curH + 1) % 24; } updateDisplay(); } }, 1000);
+
+    document.getElementById('toggleQuiz').onclick = function() {
+        isQuiz = !isQuiz;
+        this.innerText = isQuiz ? translations[currentLang].stopBtn : translations[currentLang].quizBtn;
+        document.getElementById('checkAnswer').style.display = isQuiz ? "block" : "none";
+        document.getElementById('digital').style.visibility = isQuiz ? "hidden" : "visible";
+        document.getElementById('feedback').innerText = "";
+        if (isQuiz) startNewQuestion(); else updateDisplay();
+    };
+
+    function startNewQuestion() {
+        targetH = Math.floor(Math.random() * 12) || 12;
+        targetM = [0, 15, 30, 45, 10, 20][Math.floor(Math.random() * 6)];
+        const res = getReading(targetH, targetM, currentLang);
+        document.getElementById('read-text').innerText = `${translations[currentLang].prompt} ${res.t}`;
+        document.getElementById('latin-text').innerText = res.l;
+    }
+
+    document.getElementById('checkAnswer').onclick = () => {
+        const isCorrect = (curH % 12 === targetH % 12 && curM === targetM);
+        const fb = document.getElementById('feedback');
+        fb.innerText = isCorrect ? translations[currentLang].correct : translations[currentLang].wrong;
+        fb.style.color = isCorrect ? "green" : "red";
+        if (isCorrect) setTimeout(startNewQuestion, 2000);
+    };
+
+    const hourHand = document.querySelector('#hour-hand'), minuteHand = document.querySelector('#minute-hand');
+    let isDragging = null;
+    function handleInteraction(e) {
+        if (!isDragging) return;
+        const rect = document.getElementById('clock').getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        let angle = Math.atan2(clientY - (rect.top + rect.height/2), clientX - (rect.left + rect.width/2)) * (180 / Math.PI) + 90;
+        if (angle < 0) angle += 360;
+        if (isDragging === 'hour') curH = Math.floor(angle / 30) || 12;
+        else curM = Math.floor(angle / 6) % 60;
+        updateDisplay();
+    }
+
+    [hourHand, minuteHand].forEach(hand => {
+        const type = hand.classList.contains('hour-hand') ? 'hour' : 'minute';
+        hand.addEventListener('mousedown', () => isDragging = type);
+        hand.addEventListener('touchstart', (e) => { isDragging = type; e.preventDefault(); });
+    });
+    window.addEventListener('mousemove', handleInteraction); window.addEventListener('touchmove', handleInteraction, { passive: false });
+    window.addEventListener('mouseup', () => isDragging = null); window.addEventListener('touchend', () => isDragging = null);
+
+    createTicks();
+    createNumbers();
+    updateDisplay();
+</script>
+</body>
+</html>
